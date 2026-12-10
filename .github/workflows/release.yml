@@ -21,12 +21,17 @@ jobs:
           - platform: linux
             runner: ubuntu-22.04
           - platform: macos
-            runner: macos-latest
+            runner: macos-13
           - platform: windows
             runner: windows-latest
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
+        if: matrix.platform != 'macos'
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.platform == 'macos'
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.runner }}
@@ -43,7 +48,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
       - name: Build Tauri app
+        if: matrix.platform != 'macos'
         run: npx @tauri-apps/cli build
+        working-directory: crates/keychainpgp-ui
+      - name: Build universal macOS app
+        if: matrix.platform == 'macos'
+        run: npx @tauri-apps/cli build --target universal-apple-darwin
         working-directory: crates/keychainpgp-ui
       - name: Upload Linux artifacts
         if: matrix.platform == 'linux'
