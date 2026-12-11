@@ -8,10 +8,15 @@ on:
         required: true
         default: "v0.2.3"
         type: string
+      artifact_run_id:
+        description: "Existing workflow run containing the macOS DMG (skip the macOS build)"
+        required: false
+        type: string
   push:
     tags: ["v*"]
 
 permissions:
+  actions: read
   contents: write
 
 env:
@@ -21,6 +26,7 @@ env:
 jobs:
   build-macos:
     name: macOS Universal (Monterey compatible)
+    if: inputs.artifact_run_id == ''
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
@@ -52,12 +58,16 @@ jobs:
   publish:
     name: Create GitHub Release
     needs: [build-macos]
+    if: always() && (inputs.artifact_run_id != '' || needs.build-macos.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.artifact_run_id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Display artifacts
         run: find artifacts -type f | sort
       - name: Create Release
